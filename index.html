@@ -46,6 +46,8 @@ function laneStep(S,dt){const b=S.ball,RB=b.r,MB=b.m;
    else if(Math.abs(b.x)>LANE.half-RB){b.x=Math.sign(b.x)*(LANE.half-RB);if(b.x*b.vx>0){b.vx=-b.vx*0.5;S.events.push('wall');}}
  } else {b.z+=b.vz*dt;b.vz=Math.max(0,b.vz-1.5*dt);}
  b.vz=Math.max(0,b.vz-(S.weak?0.55:0.12)*dt);if(b.vz<0.05){b.vz=0;b.vx=0;}
+ // a rolling ball grips the lane: friction damps sideways sliding, so knocks from pins don't send it drifting off its line
+ if(!b.gutter&&!S.weak&&b.z>LANE.pinZ-1)b.vx*=Math.max(0,1-(S.lf??4)*dt);
  ensurePins(S);const ps=S.pins;
  if(S.knocked===0&&b.z<LANE.pinZ-1.5)return;
  const FR=S.fr||3.0,mv=[],land=[];
@@ -216,7 +218,7 @@ window.addEventListener('keydown',e=>{audio();if(state==='title'){startAim();ret
  if(state==='windup'){syncArm(e);if(e.code==='Space')pump();if(e.code==='Enter'&&canThrow())doThrow();}
  else if(state==='result'&&(e.code==='Enter'||e.code==='Space'))startAim();});
 const ZONE=75*D2R;
-let combo=0,armT=0;const omMax=()=>17+Math.min(combo,10)*1.2;
+let combo=0,armT=0;const omMax=()=>17+Math.min(combo,10)*1.9;
 // advance the arm to the exact moment of the tap (between frames), so timing is decided by the player, not the frame rate
 function syncArm(e){const now=performance.now(),ts=(e&&e.timeStamp>0&&Math.abs(e.timeStamp-now)<200)?e.timeStamp:now,d=clamp((ts-armT)/1000,0,0.05);if(d>0)updateArm(d);armT=ts;}
 function pump(){const a=norm(arm.phi);hint++;squash=1;
@@ -257,7 +259,7 @@ function flyStep(f,dt){const G=L*20;f.t+=dt;
  return null;}
 function laneParams(i){const err=i.e-2,q=clamp(1-Math.abs(err)/16,0,1);
  // power = arm spin x release timing (a bent elbow wastes some)
- let P=clamp(i.s,0,2.4)*(0.15+0.85*q)*(1-clamp(i.bend-0.3,0,1)*0.3);
+ let P=clamp(i.s,0,3.0)*(0.15+0.85*q)*(1-clamp(i.bend-0.3,0,1)*0.3);
  let a=clamp(err,-12,12)*0.0007+rnd(-0.0015,0.0015),vz=3+22*P,m=4+6*P;
  if(i.weak){vz=rnd(4.5,6);m=4;a=rnd(-0.005,0.005);}
  if(i.lob){vz*=0.75;a+=rnd(-0.004,0.004);}
@@ -399,7 +401,7 @@ function drawSide(){drawRoom(W<700&&state==='windup');drawCracks();
   ctx.fillStyle=`rgba(0,0,0,${0.4*(1-hgt)})`;ctx.beginPath();ctx.ellipse(f.x,floorY+2,f.r*(1.2-hgt*0.6),f.r*0.3,0,0,7);ctx.fill();drawBall(f.x,yy,f.r,f.rot);}
  if(state==='windup'){const ok=canThrow();drawButton(ok?'なげる！':'パワー不足…',ok?'#ff4d6d':'#6b6680',!ok);
   if(combo>1){const a=0.75+0.25*Math.sin(sceneT*10);ctx.globalAlpha=a;outlineText(`PERFECT連続 ×${combo}`+(combo>=10?'  MAX!':''),W/2,ceilY+Math.min(56,(floorY-ceilY)*0.12),Math.min(W*0.06,28),combo>=10?`hsl(${(sceneT*300)%360},100%,65%)`:'#ffd23f');ctx.globalAlpha=1;
-   ctx.font=`bold ${Math.min(W*0.035,15)}px sans-serif`;ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(`腕の限界スピード +${Math.round(Math.min(combo,10)*1.2/17*100)}%`,W/2,ceilY+Math.min(56,(floorY-ceilY)*0.12)+26);}
+   ctx.font=`bold ${Math.min(W*0.035,15)}px sans-serif`;ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(`腕の限界スピード +${Math.round(Math.min(combo,10)*1.9/17*100)}%`,W/2,ceilY+Math.min(56,(floorY-ceilY)*0.12)+26);}
 
   if(hint<5)outlineText(hint<1?'画面をタップして腕をふろう！':'リズムよくタップすると腕が回る！',W/2,ceilY+(floorY-ceilY)*0.4,Math.min(W*0.05,24),'#fff');
   else if(!ok&&hint<14)outlineText('もっと腕を振ってパワーをためよう',W/2,ceilY+(floorY-ceilY)*0.4,Math.min(W*0.046,22),'#ffd23f');}}
